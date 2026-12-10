@@ -14,6 +14,7 @@ GitHub Pages เผยแพร่โฟลเดอร์ `web` อัตโน
 ```bash
 pip install -r requirements.txt
 python model.py          # ทดสอบโมเดลกับผู้ใช้ตัวอย่าง 3 แบบ
+python optimizer.py      # หาพอร์ตที่เหมาะกับแผน (goals-based portfolio optimization)
 streamlit run app.py     # เปิดหน้าเว็บ
 ```
 
@@ -28,6 +29,7 @@ streamlit run app.py     # เปิดหน้าเว็บ
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `model.py` | Financial Planning Model: Monte Carlo, glide path, Gompertz mortality, safe withdrawal, what-if |
+| `optimizer.py` | Goals-based portfolio optimizer: หา glide path ที่ให้โอกาสเงินพอใช้สูงสุด ภายในเพดาน suitability และข้อจำกัดความเสี่ยงช่วง red zone รอบเกษียณ พร้อมทดสอบกับอนาคตชุดใหม่ (out-of-sample) |
 | `app.py` | หน้าเว็บ Streamlit |
 | `web/index.html` | เว็บเดโม HTML/JavaScript พร้อม CSS ที่สร้างจาก Tailwind ใช้โมเดลเดียวกัน เปิดในเบราว์เซอร์ได้ทันที หรือเปิด GitHub Pages ให้ชี้ไปที่โฟลเดอร์ `web` |
 

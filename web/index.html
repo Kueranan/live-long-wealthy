@@ -143,6 +143,13 @@ if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').
         <div class="wis" id="wis"></div>
       </section>
 
+      <div class="chapter reveal"><p class="ch-line">จากแผน สู่ <em>พอร์ตที่เหมาะกับคุณ</em></p><p class="ch-sub" id="ch-port-sub">ระบบหาสัดส่วนหุ้นกับตราสารหนี้ทุกช่วงอายุ ที่ให้โอกาสเงินพอใช้สูงที่สุด ภายในความเสี่ยงที่คุณรับได้</p></div>
+
+      <section class="panel reveal" id="portfolio" aria-labelledby="h-port">
+        <div class="cards-head"><h2 id="h-port">พอร์ตที่เหมาะกับแผนนี้</h2><span class="sub">Goals-based portfolio optimization</span></div>
+        <div class="port" id="port" aria-live="polite"><p class="port-wait">กำลังหาพอร์ตที่เหมาะที่สุด…</p></div>
+      </section>
+
       <div class="chapter reveal"><p class="ch-line">ตัวเลขทั้งหมดนี้ <em>มาจากไหน</em></p><p class="ch-sub">แบบจำลองนี้ต่อยอดจากงานวิจัยด้านการเงินที่ได้รับการยอมรับ</p></div>
 
       <section class="panel reveal" id="theory" aria-labelledby="h-theory">
@@ -154,6 +161,7 @@ if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').
           <div class="th" style="--i:3"><b>Monte Carlo + Bayesian</b><span>ผลตอบแทนคาดหวังของแต่ละเส้นทางสุ่มจากการแจกแจงก่อนหน้า (prior) จึงรวมความไม่แน่นอนของพารามิเตอร์ด้วย</span></div>
           <div class="th" style="--i:4"><b>Safe Withdrawal Rate</b><span>Bengen (1994) หาค่าใช้จ่ายสูงสุดที่เงินยังพอใช้ในอย่างน้อย 85% ของอนาคต</span></div>
           <div class="th" style="--i:5"><b>Behavioral Finance</b><span>Hershfield et al. (2011) ภาพตัวเราในอนาคต และ Thaler &amp; Benartzi (2004) Save More Tomorrow</span></div>
+          <div class="th" style="--i:6"><b>Goals-based optimization</b><span>Das, Markowitz, Scheid &amp; Statman (2010) เลือกพอร์ตเพื่อเป้าหมาย ไม่ใช่เพื่อผลตอบแทนสูงสุด · Pfau &amp; Kitces (2014) ลดหุ้นช่วงใกล้เกษียณ แล้วค่อยเพิ่มกลับ</span></div>
         </div>
       </section>
 
@@ -205,7 +213,7 @@ function simulate(p,opts){
     if(keep) wealth[i*(T+1)]=W;
     for(let t=0;t<T;t++){
       const age=A+t, k=i*Y+(age-20);
-      const w=Math.min(0.9,Math.max(0.1,(110-age)/100*riskM));
+      const w=opts.w?opts.w[t]:Math.min(0.9,Math.max(0.1,(110-age)/100*riskM));
       const nom=w*(muE+0.17*ZE[k])+(1-w)*(muB+0.05*ZB[k]);
       const infl=0.025+0.012*ZI[k];
       const real=(1+nom)/(1+infl)-1;
@@ -229,6 +237,45 @@ function simulate(p,opts){
 }
 function quant(arr,q){const a=Array.from(arr).sort((x,y)=>x-y);if(!a.length)return NaN;const i=(a.length-1)*q,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo)}
 function safeSpend(p){let lo=1000,hi=Math.max(20000,p.spend*4);for(let j=0;j<14;j++){const m=(lo+hi)/2;const s=simulate({...p,spend:m}).p;if(s>=0.85)lo=m;else hi=m}return lo}
+
+// ===== goals-based portfolio optimizer =====
+// Maximize P(money lasts a lifetime) (Das, Markowitz, Scheid & Statman 2010) subject to
+// (1) a suitability ceiling on equity and (2) a red-zone limit: in the 5 years either side of
+// retirement, P(a year with a real loss worse than -15%) stays within the client's tolerance.
+// Equity may rise again after the red zone (Pfau & Kitces 2014). Same 2,000 futures as above.
+const SUIT={'0.7':{name:'ระมัดระวัง',cap:0.60,tol:0.02},'1':{name:'ปานกลาง',cap:0.80,tol:0.05},'1.25':{name:'รับความเสี่ยงได้สูง',cap:0.90,tol:0.10}};
+const RZ=5, TARGET=0.85;
+const lossCache={};
+function lossProb(w){const key=w.toFixed(2);if(key in lossCache)return lossCache[key];let c=0;
+  for(let i=0;i<N;i++){const muE=0.075+0.015*MUE[i],muB=0.03+0.005*MUB[i];for(let t=0;t<Y;t++){const k=i*Y+t;
+    const nom=w*(muE+0.17*ZE[k])+(1-w)*(muB+0.05*ZB[k]);const real=(1+nom)/(1+0.025+0.012*ZI[k])-1;if(real<-0.15)c++}}
+  return lossCache[key]=c/(N*Y)}
+function glidePath(p,g){const T=MAXAGE-p.age,rz0=p.retage-RZ,rz1=p.retage+RZ,w=new Float64Array(T);
+  for(let t=0;t<T;t++){const a=p.age+t;let v;
+    if(a<g.start)v=g.young;else if(a<rz0)v=g.young+(g.red-g.young)*(a-g.start)/Math.max(1,rz0-g.start);
+    else if(a<=rz1)v=g.red;else v=g.red+(g.late-g.red)*Math.min(1,(a-rz1)/10);
+    w[t]=Math.min(0.9,Math.max(0.1,v))}return w}
+function savingFor(p,w){const f=s=>simulate({...p,saving:s},{w}).p;
+  if(f(0)>=TARGET)return 0;let lo=0,hi=Math.max(20000,p.income);if(f(hi)<TARGET)return NaN;
+  for(let j=0;j<13;j++){const m=(lo+hi)/2;if(f(m)>=TARGET)hi=m;else lo=m}return hi}
+function optimizePortfolio(p){
+  const s=SUIT[p.risk]||SUIT['1'];const r2=x=>Math.round(x*20)/20;
+  let redMax=0.1;for(let w=0.1;w<=s.cap+1e-9;w+=0.05){if(lossProb(r2(w))<=s.tol)redMax=r2(w)}
+  const rz0=p.retage-RZ;const starts=[...new Set([5,10,15,20].map(k=>Math.max(p.age,rz0-k)))].sort((a,b)=>a-b);
+  const score=g=>{const w=glidePath(p,g);return{v:simulate(p,{w}).p,w}};
+  // coordinate ascent on a 5-point grid, starting from the most aggressive allowed path
+  let g={young:s.cap,red:redMax,late:s.cap,start:starts[starts.length-1]},cur=score(g);
+  const moves=[['young',-.05],['young',.05],['red',-.05],['red',.05],['late',-.05],['late',.05],['start',-1],['start',1]];
+  for(let it=0;it<40;it++){let best=null;
+    for(const[k,d]of moves){const ng={...g};
+      if(k==='start'){const i=starts.indexOf(g.start)+d;if(i<0||i>=starts.length)continue;ng.start=starts[i]}
+      else{ng[k]=r2(g[k]+d);if(ng[k]<0.1||ng[k]>s.cap+1e-9)continue}
+      if(ng.red>redMax+1e-9||ng.red>ng.young+1e-9)continue;
+      const sc=score(ng);const mean=sc.w.reduce((a,b)=>a+b,0)/sc.w.length,cm=cur.w.reduce((a,b)=>a+b,0)/cur.w.length;
+      if(sc.v>cur.v+1e-9||(Math.abs(sc.v-cur.v)<1e-9&&mean<cm-1e-9)){if(!best||sc.v>best.sc.v)best={g:ng,sc}}}
+    if(!best)break;g=best.g;cur=best.sc}
+  return {g,w:cur.w,p:cur.v,suit:s,redMax,save:savingFor(p,cur.w),saveDefault:savingFor(p,null)}
+}
 
 // ===== presentation layer (model above is unchanged) =====
 const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -355,6 +402,38 @@ function render(){
   $("ch-change-sub").textContent=bi>=0?`ทางเลือกที่ได้ผลที่สุดสำหรับแผนนี้คือ “${W[bi].t}” เพิ่มโอกาสได้ +${deltas[bi]}%`:'แผนนี้แข็งแรงอยู่แล้ว ลองดูว่าแต่ละทางเลือกส่งผลอย่างไร';
   lastS=s;
   setFutures(p,base);
+  clearTimeout(portTm);portTm=setTimeout(()=>renderPortfolio(p,s),REDUCED?0:120);
+}
+let portTm;
+function renderPortfolio(p,sBase){
+  const o=optimizePortfolio(p), T=MAXAGE-p.age;
+  const def=Array.from({length:T},(_,t)=>Math.min(0.9,Math.max(0.1,(110-(p.age+t))/100*+p.risk)));
+  const gain=Math.round((o.p-sBase)*100);
+  const sv=v=>isNaN(v)?'เกินรายได้':baht(Math.round(v/100)*100);
+  // equity-by-age chart
+  const W=640,H=200,L=40,R=12,Tp=12,B=28,x=a=>L+(a-p.age)/(T)*(W-L-R),y=v=>Tp+(1-v)*(H-Tp-B);
+  const line=arr=>arr.map((v,t)=>`${t?'L':'M'}${x(p.age+t).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const rz0=Math.max(p.age,p.retage-RZ),rz1=Math.min(MAXAGE,p.retage+RZ);
+  let ax='';[0,.25,.5,.75,1].forEach(v=>ax+=`<line class="pg" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"></line><text class="pt" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v*100}%</text>`);
+  for(let a=Math.ceil(p.age/10)*10;a<=100;a+=10)ax+=`<text class="pt" x="${x(a)}" y="${H-8}" text-anchor="middle">${a}</text>`;
+  const svg=`<svg class="port-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="สัดส่วนหุ้นตามอายุ: พอร์ตที่ optimize เทียบกับพอร์ตตามอายุแบบเดิม">
+    <rect class="prz" x="${x(rz0)}" y="${Tp}" width="${Math.max(0,x(rz1)-x(rz0))}" height="${H-Tp-B}"></rect>
+    <text class="pt prz-t" x="${(x(rz0)+x(rz1))/2}" y="${Tp+14}" text-anchor="middle">red zone</text>${ax}
+    <path class="pl-def" d="${line(def)}"></path><path class="pl-opt" d="${line(Array.from(o.w))}"></path></svg>`;
+  const eqNow=o.w[0], cap=o.suit.cap;
+  $("port").innerHTML=`
+    <div class="port-stats">
+      <div class="ps"><span class="k">โอกาสเงินพอใช้ตลอดชีวิต</span><span class="v num">${pc(sBase)} → <b>${pc(o.p)}</b></span><span class="d ${gain>0?'up':'flat'}">${gain>0?'+'+gain+'%':'พอร์ตเดิมดีที่สุดแล้ว'}</span></div>
+      <div class="ps"><span class="k">ออมต่อเดือนให้โอกาสถึง 85%</span><span class="v num">${sv(o.saveDefault)} → <b>${sv(o.save)}</b></span><span class="d">${!isNaN(o.save)&&!isNaN(o.saveDefault)&&o.saveDefault-o.save>=100?'ออมน้อยลง '+baht(Math.round((o.saveDefault-o.save)/100)*100)+'/เดือน':isNaN(o.save)?'ต้องปรับอย่างอื่นร่วมด้วย เช่น เกษียณช้าลง':'ใกล้เคียงเดิม'}</span></div>
+    </div>
+    ${svg}
+    <div class="port-legend"><span><i class="lg-opt"></i>พอร์ตที่ optimize</span><span><i class="lg-def"></i>พอร์ตตามอายุแบบเดิม</span><span><i class="lg-rz"></i>red zone ±5 ปีรอบเกษียณ</span></div>
+    <div class="port-plan">
+      <div class="pp"><span class="k">วันนี้ (อายุ ${p.age})</span><span class="v">หุ้น ${pc(eqNow)} · ตราสารหนี้ ${pc(1-eqNow)}</span></div>
+      <div class="pp"><span class="k">ช่วง red zone (อายุ ${p.retage-RZ}–${p.retage+RZ})</span><span class="v">ลดหุ้นเหลือ ${pc(o.g.red)}</span></div>
+      <div class="pp"><span class="k">หลังอายุ ${p.retage+RZ+10}</span><span class="v">หุ้น ${pc(o.g.late)}</span></div>
+    </div>
+    <p class="note">ระดับ “${o.suit.name}”: หุ้นไม่เกิน ${pc(cap)} และช่วง red zone โอกาสขาดทุนเกิน 15% ในปีใดปีหนึ่งไม่เกิน ${pc(o.suit.tol)} · จัดพอร์ตด้วยกองทุนรวมหุ้นและตราสารหนี้ (ใช้สิทธิภาษี SSF / ThaiESG ได้) ปรับสัดส่วนปีละครั้ง · ระดับความเสี่ยงจริงมาจากแบบประเมิน suitability และผู้แนะนำการลงทุน (IC) ต้องตรวจก่อนแนะนำผลิตภัณฑ์ ผลนี้ไม่ใช่คำแนะนำการลงทุน</p>`;
 }
 let lastS=0;
 function showApplied(label,before,sBefore){

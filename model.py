@@ -113,11 +113,12 @@ class Result:
         return np.percentile(self.wealth, qs, axis=0)
 
 
-def simulate(p: Profile, sc: Scenarios) -> Result:
+def simulate(p: Profile, sc: Scenarios, weights: np.ndarray | None = None) -> Result:
+    """weights: optional equity share for each year of life (from optimizer.py); default is the age-based glide path."""
     years = MAX_AGE - p.age
     ages = p.age + np.arange(years + 1)
     idx = ages[:-1] - 20
-    w = equity_share(ages[:-1], p.risk)
+    w = equity_share(ages[:-1], p.risk) if weights is None else np.asarray(weights)
     nominal = w * (sc.mu_eq[:, None] + EQ_VOL * sc.z_eq[:, idx]) + (1 - w) * (sc.mu_bd[:, None] + BD_VOL * sc.z_bd[:, idx])
     infl = INFL_MU + INFL_VOL * sc.z_in[:, idx]
     real = (1 + nominal) / (1 + infl) - 1
