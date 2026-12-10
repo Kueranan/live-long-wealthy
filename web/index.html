@@ -161,7 +161,7 @@ if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').
           <div class="th" style="--i:3"><b>Monte Carlo + Bayesian</b><span>ผลตอบแทนคาดหวังของแต่ละเส้นทางสุ่มจากการแจกแจงก่อนหน้า (prior) จึงรวมความไม่แน่นอนของพารามิเตอร์ด้วย</span></div>
           <div class="th" style="--i:4"><b>Safe Withdrawal Rate</b><span>Bengen (1994) หาค่าใช้จ่ายสูงสุดที่เงินยังพอใช้ในอย่างน้อย 85% ของอนาคต</span></div>
           <div class="th" style="--i:5"><b>Behavioral Finance</b><span>Hershfield et al. (2011) ภาพตัวเราในอนาคต และ Thaler &amp; Benartzi (2004) Save More Tomorrow</span></div>
-          <div class="th" style="--i:6"><b>Goals-based optimization</b><span>Das, Markowitz, Scheid &amp; Statman (2010) เลือกพอร์ตเพื่อเป้าหมาย ไม่ใช่เพื่อผลตอบแทนสูงสุด · Pfau &amp; Kitces (2014) ลดหุ้นช่วงใกล้เกษียณ แล้วค่อยเพิ่มกลับ</span></div>
+          <div class="th" style="--i:6"><b>Goals-based portfolio</b><span>Das, Markowitz, Scheid &amp; Statman (2010) เลือกพอร์ตเพื่อเป้าหมาย · Roy (1952), Telser (1955) Safety-first จำกัดโอกาสขาดทุนหนักช่วงใกล้เกษียณ · Pfau &amp; Kitces (2014) ลดหุ้นช่วง red zone แล้วเพิ่มกลับ · Tobin (1958) Two-fund separation ทุกคนถือตะกร้าเดียวกัน ต่างกันแค่สัดส่วน</span></div>
         </div>
       </section>
 
@@ -445,6 +445,12 @@ function renderPortfolio(p,sBase){
     <table class="port-funds"><thead><tr><th>กองทุน</th><th>วันนี้</th><th>red zone</th><th>อายุ ${p.retage+RZ+10}+</th></tr></thead><tbody>
     ${(()=>{const a=fundMix(o.w[0]),b=fundMix(o.g.red),c=fundMix(o.g.late);return a.map((f,i)=>`<tr><td><b>${f.k}</b><small>${f.d}</small></td><td class="num">${pc(f.v)}</td><td class="num">${pc(b[i].v)}</td><td class="num">${pc(c[i].v)}</td></tr>`).join('')})()}
     </tbody></table>
+    <div class="port-theory">
+      <span><b>1 เป้าหมาย</b>Goals-based investing · Das, Markowitz, Scheid &amp; Statman (2010)</span>
+      <span><b>2 ขอบเขตความเสี่ยง</b>Safety-first · Roy (1952), Telser (1955)</span>
+      <span><b>3 Glide path</b>Rising glide path · Pfau &amp; Kitces (2014)</span>
+      <span><b>4 กระจายลงกองทุน</b>Two-fund separation · Tobin (1958) · Mean-variance · Markowitz (1952)</span>
+    </div>
     <p class="note">ระดับ “${o.suit.name}”: หุ้นไม่เกิน ${pc(cap)} และช่วง red zone โอกาสขาดทุนเกิน 15% ในปีใดปีหนึ่งไม่เกิน ${pc(o.suit.tol)} · สัดส่วนในกลุ่มหุ้นและกลุ่มป้องกันมาจาก mean-variance บนสมมติฐานผลตอบแทนระยะยาวแบบปัดเศษ หุ้นไทยเลือกตัวตามบทวิเคราะห์ของ Trinity · ปรับสัดส่วนปีละครั้ง · ระดับความเสี่ยงจริงมาจากแบบประเมิน suitability และผู้แนะนำการลงทุน (IC) ต้องตรวจก่อนแนะนำผลิตภัณฑ์ ผลนี้ไม่ใช่คำแนะนำการลงทุน</p>`;
 }
 let lastS=0;

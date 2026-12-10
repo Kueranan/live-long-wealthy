@@ -7,12 +7,14 @@ Method: chance-constrained, goals-based optimization
 - Objective: maximize P(money lasts a lifetime)  (goals-based investing, Das, Markowitz, Scheid & Statman, 2010)
 - Constraint 1 (suitability ceiling): equity share never above the client's ceiling
 - Constraint 2 (red zone, sequence-of-returns risk): in the 5 years before and after retirement,
-  P(a year with a real loss worse than -15%) must stay within the client's loss tolerance
+  P(a year with a real loss worse than -15%) must stay within the client's loss tolerance (safety-first, Roy 1952; Telser 1955)
 - Decision variables: equity while young, equity in the red zone, equity late in retirement,
   and the age de-risking starts. Equity may rise again after the red zone
   (rising equity glide path, Pfau & Kitces, 2014).
 - Search: exhaustive grid on the same 2,000 futures (common random numbers), then an
   out-of-sample check on 2,000 fresh futures so the result is not overfitted.
+- Fund split: two-fund separation (Tobin, 1958) with mean-variance baskets (Markowitz, 1952):
+  every client holds the same growth and defensive baskets; only the split changes.
 All amounts are real (today's baht).
 """
 from __future__ import annotations
