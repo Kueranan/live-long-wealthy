@@ -27,3 +27,11 @@
 .pp .k{font-size:12.5px;color:var(--muted)}
 .pp .v{font-size:15px;font-weight:600;color:var(--ink)}
 #portfolio .note{font-size:12.5px;line-height:1.6;color:var(--muted);margin:0;padding-top:10px;border-top:1px dashed var(--line)}
+
+.port-fh{margin-top:6px}
+.port-fh h3{font-size:15px;margin:0}
+.port-funds{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0 12px}
+.port-funds th{font-weight:500;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+.port-funds th:first-child,.port-funds td:first-child{text-align:left}
+.port-funds td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;color:var(--ink);vertical-align:top}
+.port-funds td small{display:block;color:var(--muted);font-size:12px}

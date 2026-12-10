@@ -30,6 +30,26 @@ SUITABILITY = {
     "high": (0.90, 0.10),
 }
 RISK_TO_LEVEL = {0.7: "cautious", 1.0: "moderate", 1.25: "high"}
+
+# Trinity's Monthly Fund Selection (Fundfolio, Dec 2026) plus a Thai equity sleeve.
+# Long-run assumptions per asset class (rounded; nominal, per year): return, volatility.
+ASSETS = {
+    "K-GLOBE": ("Global equity", 0.075, 0.16),
+    "ES-EAE": ("Emerging-market equity", 0.085, 0.21),
+    "Thai equity": ("Thai defensive stocks via a Trinity account", 0.070, 0.18),
+    "KT-ST": ("Short-term Thai bonds", 0.025, 0.015),
+    "K-GOLD-A(A)": ("Gold, FX-hedged", 0.045, 0.15),
+}
+# Sleeves found by mean-variance search (max Sharpe for growth, max return with vol <= 5% for defensive).
+GROWTH_MIX = {"K-GLOBE": 0.60, "ES-EAE": 0.15, "Thai equity": 0.25}   # ~7.5% return, ~15% vol
+DEFENSIVE_MIX = {"KT-ST": 0.70, "K-GOLD-A(A)": 0.30}                   # ~3.1% return, ~4.7% vol
+
+
+def fund_mix(equity: float) -> dict[str, float]:
+    """Split an equity share from the glide path across Trinity's recommended funds."""
+    out = {k: equity * v for k, v in GROWTH_MIX.items()}
+    out.update({k: (1 - equity) * v for k, v in DEFENSIVE_MIX.items()})
+    return out
 LOSS_LINE = -0.15
 RED_ZONE = 5          # years either side of retirement
 TARGET = 0.85
@@ -142,3 +162,5 @@ if __name__ == "__main__":
         print(f"   odds: default glide {r.success_default:.1%} -> optimized {r.success:.1%}"
               f"   (out-of-sample {r.success_default_oos:.1%} -> {r.success_oos:.1%})")
         print(f"   saving for {TARGET:.0%} odds: {r.saving_needed_default:,.0f} -> {r.saving_needed:,.0f} baht/month")
+        mix = fund_mix(r.young)
+        print("   Trinity funds today: " + ", ".join(f"{k} {v:.0%}" for k, v in mix.items()))

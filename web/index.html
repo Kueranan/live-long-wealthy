@@ -245,6 +245,14 @@ function safeSpend(p){let lo=1000,hi=Math.max(20000,p.spend*4);for(let j=0;j<14;
 // Equity may rise again after the red zone (Pfau & Kitces 2014). Same 2,000 futures as above.
 const SUIT={'0.7':{name:'ระมัดระวัง',cap:0.60,tol:0.02},'1':{name:'ปานกลาง',cap:0.80,tol:0.05},'1.25':{name:'รับความเสี่ยงได้สูง',cap:0.90,tol:0.10}};
 const RZ=5, TARGET=0.85;
+// Trinity's Monthly Fund Selection (Fundfolio, Dec 2026) + a Thai equity sleeve; sleeves from mean-variance search
+const FUNDS=[
+  {k:'K-GLOBE',d:'หุ้นทั่วโลก',sl:'g',w:0.60},
+  {k:'ES-EAE',d:'หุ้นตลาดเกิดใหม่',sl:'g',w:0.15},
+  {k:'หุ้นไทย',d:'กลุ่ม defensive ผ่านบัญชีหุ้น Trinity',sl:'g',w:0.25},
+  {k:'KT-ST',d:'ตราสารหนี้ระยะสั้น',sl:'d',w:0.70},
+  {k:'K-GOLD-A(A)',d:'ทองคำ ป้องกันค่าเงิน',sl:'d',w:0.30}];
+function fundMix(eq){return FUNDS.map(f=>({...f,v:(f.sl==='g'?eq:1-eq)*f.w}))}
 const lossCache={};
 function lossProb(w){const key=w.toFixed(2);if(key in lossCache)return lossCache[key];let c=0;
   for(let i=0;i<N;i++){const muE=0.075+0.015*MUE[i],muB=0.03+0.005*MUB[i];for(let t=0;t<Y;t++){const k=i*Y+t;
@@ -429,11 +437,15 @@ function renderPortfolio(p,sBase){
     ${svg}
     <div class="port-legend"><span><i class="lg-opt"></i>พอร์ตที่ optimize</span><span><i class="lg-def"></i>พอร์ตตามอายุแบบเดิม</span><span><i class="lg-rz"></i>red zone ±5 ปีรอบเกษียณ</span></div>
     <div class="port-plan">
-      <div class="pp"><span class="k">วันนี้ (อายุ ${p.age})</span><span class="v">หุ้น ${pc(eqNow)} · ตราสารหนี้ ${pc(1-eqNow)}</span></div>
+      <div class="pp"><span class="k">วันนี้ (อายุ ${p.age})</span><span class="v">หุ้น ${pc(eqNow)} · ตราสารหนี้และทอง ${pc(1-eqNow)}</span></div>
       <div class="pp"><span class="k">ช่วง red zone (อายุ ${p.retage-RZ}–${p.retage+RZ})</span><span class="v">ลดหุ้นเหลือ ${pc(o.g.red)}</span></div>
       <div class="pp"><span class="k">หลังอายุ ${p.retage+RZ+10}</span><span class="v">หุ้น ${pc(o.g.late)}</span></div>
     </div>
-    <p class="note">ระดับ “${o.suit.name}”: หุ้นไม่เกิน ${pc(cap)} และช่วง red zone โอกาสขาดทุนเกิน 15% ในปีใดปีหนึ่งไม่เกิน ${pc(o.suit.tol)} · จัดพอร์ตด้วยกองทุนรวมหุ้นและตราสารหนี้ (ใช้สิทธิภาษี SSF / ThaiESG ได้) ปรับสัดส่วนปีละครั้ง · ระดับความเสี่ยงจริงมาจากแบบประเมิน suitability และผู้แนะนำการลงทุน (IC) ต้องตรวจก่อนแนะนำผลิตภัณฑ์ ผลนี้ไม่ใช่คำแนะนำการลงทุน</p>`;
+    <div class="cards-head port-fh"><h3>จัดพอร์ตด้วยกองทุนที่ Trinity แนะนำ</h3><span class="sub">Monthly Fund Selection, Fundfolio ธ.ค. 2026</span></div>
+    <table class="port-funds"><thead><tr><th>กองทุน</th><th>วันนี้</th><th>red zone</th><th>อายุ ${p.retage+RZ+10}+</th></tr></thead><tbody>
+    ${(()=>{const a=fundMix(o.w[0]),b=fundMix(o.g.red),c=fundMix(o.g.late);return a.map((f,i)=>`<tr><td><b>${f.k}</b><small>${f.d}</small></td><td class="num">${pc(f.v)}</td><td class="num">${pc(b[i].v)}</td><td class="num">${pc(c[i].v)}</td></tr>`).join('')})()}
+    </tbody></table>
+    <p class="note">ระดับ “${o.suit.name}”: หุ้นไม่เกิน ${pc(cap)} และช่วง red zone โอกาสขาดทุนเกิน 15% ในปีใดปีหนึ่งไม่เกิน ${pc(o.suit.tol)} · สัดส่วนในกลุ่มหุ้นและกลุ่มป้องกันมาจาก mean-variance บนสมมติฐานผลตอบแทนระยะยาวแบบปัดเศษ หุ้นไทยเลือกตัวตามบทวิเคราะห์ของ Trinity · ปรับสัดส่วนปีละครั้ง · ระดับความเสี่ยงจริงมาจากแบบประเมิน suitability และผู้แนะนำการลงทุน (IC) ต้องตรวจก่อนแนะนำผลิตภัณฑ์ ผลนี้ไม่ใช่คำแนะนำการลงทุน</p>`;
 }
 let lastS=0;
 function showApplied(label,before,sBefore){
