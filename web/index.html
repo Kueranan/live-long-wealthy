@@ -148,6 +148,14 @@ if(window.IntersectionObserver&&!matchMedia('(prefers-reduced-motion: reduce)').
       <section class="panel reveal" id="portfolio" aria-labelledby="h-port">
         <div class="cards-head"><h2 id="h-port">พอร์ตที่เหมาะกับแผนนี้</h2><span class="sub">Goals-based portfolio optimization</span></div>
         <div class="port" id="port" aria-live="polite"><p class="port-wait">กำลังหาพอร์ตที่เหมาะที่สุด…</p></div>
+        <div class="onb" id="onb">
+          <button type="button" class="onb-cta" id="onb-start">เริ่มลงทุนตามแผนนี้กับ Trinity</button>
+          <div class="onb-flow" id="onb-flow" hidden>
+            <p class="onb-demo">หน้าจำลองเพื่อสาธิตเท่านั้น ยังไม่ได้เปิดบัญชีหรือส่งข้อมูลจริง</p>
+            <ol class="onb-steps" aria-label="ขั้นตอน"><li id="onb-s1" class="on">ประเมินความเสี่ยง</li><li id="onb-s2">ตั้ง DCA</li><li id="onb-s3">ส่งต่อ IC</li></ol>
+            <div id="onb-body" aria-live="polite"></div>
+          </div>
+        </div>
       </section>
 
       <div class="chapter reveal"><p class="ch-line">ตัวเลขทั้งหมดนี้ <em>มาจากไหน</em></p><p class="ch-sub">แบบจำลองนี้ต่อยอดจากงานวิจัยด้านการเงินที่ได้รับการยอมรับ</p></div>
@@ -413,8 +421,10 @@ function render(){
   clearTimeout(portTm);portTm=setTimeout(()=>renderPortfolio(p,s),REDUCED?0:120);
 }
 let portTm;
+let portState=null;
 function renderPortfolio(p,sBase){
   const o=optimizePortfolio(p), T=MAXAGE-p.age;
+  portState={p,o};
   const def=Array.from({length:T},(_,t)=>Math.min(0.9,Math.max(0.1,(110-(p.age+t))/100*+p.risk)));
   const gain=Math.round((o.p-sBase)*100);
   const sv=v=>isNaN(v)?'เกินรายได้':baht(Math.round(v/100)*100);
@@ -664,6 +674,42 @@ ids.forEach(k=>{
 });
 ["risk","smart","debtfirst"].forEach(k=>$(k).addEventListener('change',()=>{clearPersona();hideApplied();render()}));
 write(PERSONAS.first);render();
+
+// --- demo onboarding: plan -> suitability -> DCA -> IC hand-off (simulated, nothing is sent)
+(function(){
+  const Q=[
+    {q:'ถ้าเงินลงทุนลดลง 20% ในปีเดียว คุณจะ…',a:[['ขายทิ้งทั้งหมด',0],['ขายบางส่วน',1],['ถือต่อ',2],['ซื้อเพิ่ม',3]]},
+    {q:'คุณมีประสบการณ์ลงทุนแค่ไหน',a:[['ไม่เคยเลย',0],['ฝากประจำ/สลาก',1],['กองทุนรวม',2],['หุ้นหรือหลายสินทรัพย์',3]]},
+    {q:'เงินก้อนนี้ตั้งใจลงทุนนานเท่าไหร่',a:[['ไม่ถึง 1 ปี',0],['1–3 ปี',1],['3–10 ปี',2],['มากกว่า 10 ปี',3]]}];
+  const body=$("onb-body"), steps=['onb-s1','onb-s2','onb-s3'];
+  let ans=[], level=null, dca=0;
+  const step=i=>steps.forEach((s,k)=>$(s).className=k<i?'done':k===i?'on':'');
+  function suit(){step(0);
+    body.innerHTML=`<p class="onb-h">แบบประเมินความเหมาะสม (suitability) แบบย่อ</p>`+Q.map((x,i)=>`<fieldset class="onb-q"><legend>${i+1}. ${x.q}</legend>${x.a.map(([t,v])=>`<label><input type="radio" name="q${i}" value="${v}"> ${t}</label>`).join('')}</fieldset>`).join('')+
+      `<button type="button" class="onb-next" id="onb-n1" disabled>ดูระดับความเสี่ยง</button>`;
+    body.querySelectorAll('input').forEach(r=>r.onchange=()=>{ans=Q.map((_,i)=>{const c=body.querySelector(`input[name=q${i}]:checked`);return c?+c.value:null});$("onb-n1").disabled=ans.includes(null)});
+    $("onb-n1").onclick=()=>{const s=ans.reduce((a,b)=>a+b,0);level=s<=3?'0.7':s<=6?'1':'1.25';setDca()}}
+  function setDca(){step(1);
+    if(level!==portState.p.risk){$("risk").value=level;clearPersona();render();
+      body.innerHTML='<p class="onb-p">กำลังจัดพอร์ตตามระดับความเสี่ยงของคุณ…</p>';
+      const wait=()=>portState.p.risk===level?setDca():setTimeout(wait,100);return setTimeout(wait,100)}
+    const st=portState, rec=isNaN(st.o.save)?st.p.saving:Math.round(st.o.save/100)*100;dca=dca||Math.max(500,rec);
+    const lv=SUIT[level].name;
+    const rows=()=>fundMix(portState.o.w[0]).map(f=>`<tr><td><b>${f.k}</b><small>${f.d}</small></td><td class="num">${pc(f.v)}</td><td class="num">${baht(Math.round(dca*f.v/10)*10)}</td></tr>`).join('');
+    body.innerHTML=`<p class="onb-h">ระดับความเสี่ยงของคุณ: <b>${lv}</b></p>
+      <p class="onb-p">แผนแนะนำให้ลงเดือนละ <b class="num">${baht(rec)}</b> เพื่อให้โอกาสเงินพอใช้ถึง 85% ปรับยอดได้</p>
+      <label class="onb-amt">ยอด DCA ต่อเดือน <input id="onb-dca" type="text" inputmode="numeric" value="${grp(dca)}"> บาท</label>
+      <table class="port-funds"><thead><tr><th>กองทุน</th><th>สัดส่วน</th><th>ต่อเดือน</th></tr></thead><tbody id="onb-rows">${rows()}</tbody></table>
+      <button type="button" class="onb-next" id="onb-n2">ส่งแผนนี้ให้ผู้แนะนำการลงทุน (IC)</button>`;
+    $("onb-dca").oninput=e=>{const v=+e.target.value.replace(/[^0-9]/g,'');if(v>0){dca=v;$("onb-rows").innerHTML=rows()}};
+    $("onb-n2").onclick=done}
+  function done(){step(3);
+    body.innerHTML=`<p class="onb-h">ส่งแผนให้ IC ของ Trinity แล้ว (จำลอง)</p>
+      <p class="onb-p">IC ที่มีใบอนุญาตจะตรวจแผน ผลประเมินความเสี่ยง และสัดส่วนกองทุน ก่อนติดต่อกลับเพื่อเปิดบัญชีและตั้ง DCA เดือนละ <b class="num">${baht(dca)}</b> ระบบไม่ซื้อขายเองโดยไม่ผ่าน IC และลูกค้ายกเลิกได้ทุกเมื่อ</p>
+      <button type="button" class="onb-next ghost" id="onb-again">เริ่มใหม่</button>`;
+    $("onb-again").onclick=()=>{ans=[];dca=0;suit()}}
+  $("onb-start").onclick=()=>{$("onb-flow").hidden=false;$("onb-start").hidden=true;suit();$("onb-flow").scrollIntoView({block:'nearest',behavior:REDUCED?'auto':'smooth'})};
+})();
 
 // --- story moments: the gauge fills, the chart draws, the future selves arrive in order
 if(root.classList.contains('js-motion')){
